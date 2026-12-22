@@ -1,0 +1,28 @@
+name: Qdrant issue 34 test
+on:
+  push:
+    branches: ['tmp/ci-*']
+jobs:
+  test:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - name: Install project dependencies
+        run: |
+          python -m pip install 'poetry<2'
+          poetry install -E fasttext
+          poetry run pip install 'setuptools==59.5.0'
+      - name: Check regression test detects wrong softmax axis
+        run: |
+          python -c "from pathlib import Path; p=Path('quaterion_models/heads/softmax_head.py'); s=p.read_text(); old='torch.softmax(projection.view(*groups_shape), dim=-1)'; assert old in s; p.write_text(s.replace(old, 'torch.softmax(projection.view(*groups_shape), dim=-2)'))"
+          set +e
+          poetry run pytest -q tests/heads/test_softmax_groups.py
+          rc=$?
+          set -e
+          git checkout -- quaterion_models/heads/softmax_head.py
+          test "$rc" -eq 1
+      - name: Run repository test suite
+        run: poetry run pytest
